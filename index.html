@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Análise Antropométrica Hierárquica</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 20px;
+        background-color: #f0f4f7;
+        color: #333;
+      }
+      .container {
+        background-color: #ffffff;
+        padding: 30px;
+        border-radius: 10px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        max-width: 750px;
+        margin: 30px auto;
+      }
+      h1 {
+        text-align: center;
+        color: #007bff;
+        margin-bottom: 30px;
+      }
+      .input-section {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 20px;
+        padding: 20px;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        margin-bottom: 30px;
+      }
+      .form-group {
+        margin-bottom: 0;
+      }
+      label {
+        display: block;
+        margin-bottom: 5px;
+        font-weight: bold;
+        font-size: 0.95em;
+      }
+      input[type="number"],
+      select {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #ccc;
+        border-radius: 5px;
+        box-sizing: border-box;
+        font-size: 16px;
+      }
+      button {
+        background-color: #28a745;
+        color: white;
+        padding: 14px 20px;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 18px;
+        width: 100%;
+        transition: background-color 0.3s ease;
+        margin-top: 10px;
+      }
+      button:hover {
+        background-color: #218838;
+      }
+      .result-section {
+        border-top: 2px solid #007bff;
+        padding-top: 20px;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 15px;
+      }
+      .result-card {
+        padding: 15px;
+        border-radius: 6px;
+        font-size: 0.95em;
+        line-height: 1.5;
+        text-align: center;
+        min-height: 120px; /* Para manter o alinhamento */
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+      .result-card h3 {
+        margin-top: 0;
+        margin-bottom: 5px;
+        color: #007bff;
+        font-size: 1.2em;
+      }
+      .result-card strong {
+        font-size: 1.4em;
+        display: block;
+        margin: 5px 0;
+      }
+      .info {
+        font-size: 0.8em;
+        color: #6c757d;
+      }
+      .success {
+        background-color: #d4edda;
+        border: 1px solid #c3e6cb;
+        color: #155724;
+      }
+      .warning {
+        background-color: #fff3cd;
+        border: 1px solid #ffeeba;
+        color: #856404;
+      }
+      .error {
+        background-color: #f8d7da;
+        border: 1px solid #f5c6cb;
+        color: #721c24;
+      }
+      .hidden {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>Análise Antropométrica Hierárquica</h1>
+
+      <h2>Dados do Paciente</h2>
+      <div class="input-section">
+        <div class="form-group">
+          <label for="idade">Idade (anos):</label>
+          <input type="number" id="idade" placeholder="Ex: 45" required />
+        </div>
+
+        <div class="form-group">
+          <label for="genero">Gênero:</label>
+          <select id="genero">
+            <option value="homem">Homem</option>
+            <option value="mulher">Mulher</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="etnia">Etnia:</label>
+          <select id="etnia">
+            <option value="branco">Branco(a)</option>
+            <option value="negro">Negro(a)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="altura">Altura Atual (cm):</label>
+          <input type="number" id="altura" placeholder="Opcional. Ex: 175" />
+        </div>
+
+        <div class="form-group">
+          <label for="pesoAtual">Peso Atual (kg):</label>
+          <input type="number" id="pesoAtual" placeholder="Opcional. Ex: 90" />
+        </div>
+
+        <div class="form-group">
+          <label for="aj">Altura do Joelho (AJ em cm):</label>
+          <input
+            type="number"
+            id="aj"
+            placeholder="Obrigatório para Estimativas"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="pb">Circunferência do Braço (PB em cm):</label>
+          <input
+            type="number"
+            id="pb"
+            placeholder="Obrigatório para Peso Estimado"
+            required
+          />
+        </div>
+      </div>
+
+      <button onclick="executarAnalise()">Executar Análise Completa</button>
+
+      <div class="result-section" id="resultados-finais"></div>
+    </div>
+
+    <script>
+      // --- Função de Arredondamento Consistente ---
+      function arredondar(num, casasDecimais) {
+        const fator = Math.pow(10, casasDecimais);
+        return (Math.round(num * fator) / fator).toFixed(casasDecimais);
+      }
+
+      // --- CÁLCULO 2: Peso Estimado (PE) ---
+      function calcularPesoEstimado(idade, etnia, genero, aj, pb) {
+        if (
+          isNaN(idade) ||
+          isNaN(aj) ||
+          isNaN(pb) ||
+          idade < 18 ||
+          aj <= 0 ||
+          pb <= 0
+        ) {
+          return { valor: null, info: "Faltam dados: Idade (>=18), AJ e PB." };
+        }
+
+        let pe = 0;
+        // Lógica de 18 a 60 anos
+        if (idade >= 18 && idade <= 60) {
+          if (etnia === "branco" && genero === "homem")
+            pe = aj * 1.19 + pb * 3.21 - 86.82;
+          else if (etnia === "negro" && genero === "homem")
+            pe = aj * 1.09 + pb * 3.14 - 83.72;
+          else if (etnia === "branco" && genero === "mulher")
+            pe = aj * 1.01 + pb * 2.81 - 60.04;
+          else if (etnia === "negro" && genero === "mulher")
+            pe = aj * 1.24 + pb * 2.97 - 82.48;
+        }
+        // Lógica > 60 anos
+        else if (idade > 60) {
+          if (etnia === "branco" && genero === "homem")
+            pe = aj * 1.1 + pb * 3.07 - 75.81;
+          else if (etnia === "negro" && genero === "homem")
+            pe = aj * 0.44 + pb * 2.86 - 39.21;
+          else if (etnia === "branco" && genero === "mulher")
+            pe = aj * 1.09 + pb * 2.68 - 65.51;
+          else if (etnia === "negro" && genero === "mulher")
+            pe = aj * 1.5 + pb * 2.58 - 84.22;
+        } else {
+          return {
+            valor: null,
+            info: "Idade fora da faixa de cálculo (>=18).",
+          };
+        }
+
+        return {
+          valor: pe > 0 ? pe : null,
+          info: pe > 0 ? "" : "Erro no cálculo do PE.",
+        };
+      }
+
+      // --- CÁLCULO 3: Altura Estimada (AE) ---
+      function calcularAlturaEstimada(idade, etnia, genero, aj) {
+        if (isNaN(idade) || isNaN(aj) || idade < 25 || aj <= 0) {
+          return { valor: null, info: "Faltam dados: Idade (>=25) e AJ." };
+        }
+
+        let ae = 0;
+        // Lógica de 25 a 60 anos
+        if (idade >= 25 && idade <= 60) {
+          if (genero === "homem") {
+            if (etnia === "branco") ae = 71.85 + 1.88 * aj;
+            else if (etnia === "negro") ae = 73.42 + 1.79 * aj;
+          } else if (genero === "mulher") {
+            if (etnia === "branco") ae = 70.25 + 1.87 * aj - 0.06 * idade;
+            else if (etnia === "negro") ae = 68.1 + 1.87 * aj - 0.06 * idade;
+          }
+        }
+        // Lógica > 60 anos
+        else if (idade > 60) {
+          if (genero === "homem") ae = 64.19 - 0.04 * idade + 2.02 * aj;
+          else if (genero === "mulher") ae = 84.88 - 0.24 * idade + 1.83 * aj;
+        } else {
+          return {
+            valor: null,
+            info: "Idade fora da faixa de cálculo (>=25).",
+          };
+        }
+
+        return {
+          valor: ae > 0 ? ae : null,
+          info: ae > 0 ? "" : "Erro no cálculo da AE.",
+        };
+      }
+
+      // --- CÁLCULO 1: Peso Ajustado (PA) com Substituição ---
+      function calcularPesoAjustado(
+        pesoReferencia,
+        alturaReferencia,
+        genero,
+        pesoAtual
+      ) {
+        if (!pesoReferencia || !alturaReferencia) {
+          return {
+            valor: null,
+            info: "Dados de peso/altura insuficientes para cálculo.",
+          };
+        }
+
+        const alturaMetros = alturaReferencia / 100;
+        const imcIdeal = genero === "homem" ? 22 : 21;
+        const pesoIdeal = imcIdeal * (alturaMetros * alturaMetros);
+        const imcAtual = pesoReferencia / (alturaMetros * alturaMetros);
+
+        let pesoDeUso = pesoReferencia;
+
+        if (imcAtual > 30 || imcAtual < 18) {
+          const pesoAjustado = pesoIdeal + 0.4 * (pesoDeUso - pesoIdeal);
+          return {
+            valor: pesoAjustado,
+            imc: arredondar(imcAtual, 2),
+            classe: "success",
+            info: `IMC ${arredondar(
+              imcAtual,
+              2
+            )}: Aplicado. Peso Ideal: ${arredondar(pesoIdeal, 2)} kg.`,
+          };
+        } else {
+          return {
+            valor: pesoReferencia, // Retorna o peso de referência, pois é o peso ideal
+            imc: arredondar(imcAtual, 2),
+            classe: "warning",
+            info: `IMC ${arredondar(imcAtual, 2)}: Não Aplicado (IMC normal).`,
+          };
+        }
+      }
+
+      // --- FUNÇÃO MESTRA (EXECUÇÃO) ---
+      function executarAnalise() {
+        // Coleta de dados
+        const idade = parseInt(document.getElementById("idade").value);
+        const etnia = document.getElementById("etnia").value;
+        const genero = document.getElementById("genero").value;
+        const altura = parseFloat(document.getElementById("altura").value);
+        const pesoAtual = parseFloat(
+          document.getElementById("pesoAtual").value
+        );
+        const aj = parseFloat(document.getElementById("aj").value);
+        const pb = parseFloat(document.getElementById("pb").value);
+        const resultadosDiv = document.getElementById("resultados-finais");
+        resultadosDiv.innerHTML = ""; // Limpa resultados anteriores
+
+        // Validação básica para as estimativas
+        if (isNaN(idade) || isNaN(aj) || idade <= 0 || aj <= 0) {
+          resultadosDiv.innerHTML =
+            '<div class="result-card error"><h3>Erro</h3>Idade e Altura do Joelho (AJ) são campos obrigatórios.</div>';
+          return;
+        }
+
+        // 1. Calcular Altura Estimada (AE)
+        const resAE = calcularAlturaEstimada(idade, etnia, genero, aj);
+        const aeFinal = resAE.valor;
+        const alturaUsada = !isNaN(altura) && altura > 0 ? altura : aeFinal;
+        const fonteAltura =
+          !isNaN(altura) && altura > 0
+            ? "Altura Atual"
+            : aeFinal
+            ? "Altura Estimada (AE)"
+            : "NENHUMA";
+
+        // 2. Calcular Peso Estimado (PE)
+        const resPE = calcularPesoEstimado(idade, etnia, genero, aj, pb);
+        const peFinal = resPE.valor;
+        const pesoUsado =
+          !isNaN(pesoAtual) && pesoAtual > 0 ? pesoAtual : peFinal;
+        const fontePeso =
+          !isNaN(pesoAtual) && pesoAtual > 0
+            ? "Peso Atual"
+            : peFinal
+            ? "Peso Estimado (PE)"
+            : "NENHUM";
+
+        // 3. Calcular Peso Ajustado (PA) - (Hierarquia)
+        const resPA = calcularPesoAjustado(
+          pesoUsado,
+          alturaUsada,
+          genero,
+          pesoAtual
+        );
+
+        // --- EXIBIÇÃO DE RESULTADOS ---
+
+        // A. Altura Estimada (AE)
+        let htmlAE = `<h3>Altura Estimada (AE)</h3>`;
+        if (resAE.valor) {
+          htmlAE += `<strong>${arredondar(
+            resAE.valor,
+            2
+          )} cm</strong><div class="info">`;
+          htmlAE +=
+            fonteAltura === "Altura Atual"
+              ? "Altura atual utilizada para PA."
+              : `AE usada para PA.`;
+          htmlAE += `</div>`;
+          exibirResultado("ae", htmlAE, "success");
+        } else {
+          htmlAE += resAE.info || "Dados insuficientes para cálculo.";
+          exibirResultado("ae", htmlAE, "error");
+        }
+
+        // B. Peso Estimado (PE)
+        let htmlPE = `<h3>Peso Estimado (PE)</h3>`;
+        if (resPE.valor) {
+          htmlPE += `<strong>${arredondar(
+            resPE.valor,
+            2
+          )} kg</strong><div class="info">`;
+          htmlPE +=
+            fontePeso === "Peso Atual"
+              ? "Peso atual utilizado para PA."
+              : `PE usado para PA.`;
+          htmlPE += `</div>`;
+          exibirResultado("pe", htmlPE, "success");
+        } else {
+          htmlPE += resPE.info || "Dados insuficientes para cálculo.";
+          exibirResultado("pe", htmlPE, "error");
+        }
+
+        // C. Peso Ajustado (PA)
+        let htmlPA = `<h3>Peso Ajustado (PA)</h3>`;
+        if (resPA.valor) {
+          htmlPA += `<strong>${arredondar(
+            resPA.valor,
+            2
+          )} kg</strong><div class="info">`;
+          htmlPA += resPA.info;
+          htmlPA += `<br>Fonte: ${fontePeso} (${fonteAltura})</div>`;
+          exibirResultado("pa", htmlPA, resPA.classe);
+        } else {
+          htmlPA += resPA.info || "Não foi possível calcular o PA.";
+          exibirResultado("pa", htmlPA, "error");
+        }
+      }
+
+      // Função de utilidade para exibir o resultado no DOM
+      function exibirResultado(sigla, conteudo, classe) {
+        const novoCard = document.createElement("div");
+        novoCard.className = `result-card ${classe}`;
+        novoCard.id = `resultado-${sigla}`;
+        novoCard.innerHTML = conteudo;
+        document.getElementById("resultados-finais").appendChild(novoCard);
+      }
+    </script>
+  </body>
+</html>
